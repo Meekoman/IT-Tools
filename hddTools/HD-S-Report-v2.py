@@ -181,6 +181,10 @@ def dataframeCleanup(df):
 def refactor(option):
     driveIndex = 0
     selection = []
+    issues = "Issues"
+    sectors = "Bad Sectors"
+    errors = "Errors"
+    nl = "Newline"
 
  ### Variable to change if you want to sort by a different value ###
  # Valid values (Output dependent):
@@ -190,8 +194,10 @@ def refactor(option):
  # - ltw
  # - fw
  # - sn
+ # - sectors
+ # - errors
 
-    sortBy = health
+    sortBy = poh
 
 ### ###
 
@@ -200,8 +206,6 @@ def refactor(option):
     else:
         maxLines = 28
 
-    Sectors = "Sectors"
-    nl = "Newline"
     #Build list of information containing each drive
     if option == 1:
         selection = [sn, health]
@@ -217,7 +221,9 @@ def refactor(option):
 
     selection.insert(0, 'Model')
     selection.insert(0, search_string)
-    selection.append(Sectors)
+    selection.append(issues)
+    selection.append(sectors)
+    selection.append(errors)
     selection.append(nl)
     drives = pd.DataFrame(columns=selection)
 
@@ -265,7 +271,26 @@ def refactor(option):
             #Add list of sectors to drives dataframe
             if len(sectorArray) > 0:
                 s = " ".join(sectorArray)
-                add_value(drives, Sectors, s, driveIndex)
+                add_value(drives, issues, s, driveIndex)
+
+                #Single out Bad Sector value
+                if "bad sector" in s:
+                    bad_sec = ''.join(re.findall(r'\d', s))
+                    add_value(drives, sectors, bad_sec, driveIndex)
+                else:
+                    add_value(drives, sectors, '', driveIndex)
+
+                #Single out Error value
+                if "error" in s:
+                    err = ''.join(re.findall(r'\d', s))
+                    add_value(drives, errors, err, driveIndex)
+                else:
+                    add_value(drives, errors, '', driveIndex)
+            else:
+                #Add empty value
+                add_value(drives, issues, '', driveIndex)
+                add_value(drives, sectors, '', driveIndex)
+                add_value(drives, errors, '', driveIndex)
             add_value(drives, nl, "\n\n", driveIndex)
 
             sectorArray.clear()            
@@ -309,6 +334,11 @@ def refactor(option):
             npArray = dMatrix
 
 
+    #Remove the extra sectors & errors columns from report
+    npArray = np.delete(npArray, -2, axis=1)
+    npArray = np.delete(npArray, -2, axis=1)
+
+
     #Cleanup sorted_df
     if sort:
         sorted_df.rename(columns={'  -- Physical Disk Information':'Disk #'}, inplace=True)
@@ -330,8 +360,11 @@ def refactor(option):
         with open(outputFile, 'wb'):
             npArray.tofile(outputFile, sep=' ', format='%s')
         if sort:
-            with open(summaryFile, 'w') as f:
-                f.write(sorted_df.to_string())
+             summaryFile = "Summary-" + outputFile
+             with open(summaryFile, 'w') as f:
+                 f.write(sorted_df.to_string())
+                 sortStatement = "\n\nSorted by: " + sortBy
+                 f.write(sortStatement)
     else:
         #Write to output file
         of = open(outputFile, 'w')
