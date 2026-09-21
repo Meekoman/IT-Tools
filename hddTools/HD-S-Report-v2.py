@@ -9,7 +9,7 @@ from itertools import chain
 drives4 = []
 report = []  
 health_pct = []
-poh_sort = []
+pot_sort = []
 split_idx = []
 sectorArray = []
 #Search String vars
@@ -17,8 +17,8 @@ search_string = "  -- Physical Disk Information"
 hddID = "Hard Disk Model ID"
 sn = "Hard Disk Serial Number"
 size = "Total Size"
-poh = "Power On Time"
-pod = "Power On Days"
+pot = "Power On Time"
+poh = "Power On Hours"
 ltw = "Lifetime Writes"
 health = "Health"
 perf = "Performance"
@@ -149,19 +149,19 @@ def add_value(df, column_name, value, index):
     else:
         print(f"Column '{column_name}' does not exist in the DataFrame.")
 
-def add_pod_column(df):
-    if pod not in df.columns:
+def add_poh_column(df):
+    if poh not in df.columns:
         # Add the new column with NaN values (or any default value)
-        df[pod] = pd.NA
-        # Find the index of the 'Poh' column
-        poh_index = df.columns.get_loc(poh)
-        # Reorder columns to place the new column at the index of 'Poh'
+        df[poh] = pd.NA
+        # Find the index of the 'pot' column
+        pot_index = df.columns.get_loc(pot)
+        # Reorder columns to place the new column at the index of 'pot'
         cols = list(df.columns)
-        cols.insert(poh_index + 1, cols.pop(-1))  # Move the new column to the index after 'Poh'
+        cols.insert(pot_index + 1, cols.pop(-1))  # Move the new column to the index after 'pot'
         df = df[cols]  # Reindex the DataFrame with the new order
         return df
     else:
-        print(f"The column '{pod}' exists in the DataFrame.")
+        print(f"The column '{poh}' exists in the DataFrame.")
         return df
 
 def dataframeCleanup(df):
@@ -190,14 +190,14 @@ def refactor(option):
  # Valid values (Output dependent):
  # - health
  # - size
- # - poh 
+ # - pot 
  # - ltw
  # - fw
  # - sn
  # - sectors
  # - errors
 
-    sortBy = poh
+    sortBy = pot
 
 ### ###
 
@@ -214,7 +214,7 @@ def refactor(option):
         selection = [sn, health, ltw]
         sort = True
     elif option == 3:
-        selection = [fw, sn, size, poh, ltw, health, perf]
+        selection = [fw, sn, size, pot, ltw, health, perf]
         sort = True
     else:
         sort = False
@@ -237,16 +237,16 @@ def refactor(option):
                 target_line = report[idx + i]
                 for word in subset:
                     if word in target_line:
-                        if poh in target_line:
-                            add_value(drives, poh, target_line, driveIndex)
+                        if pot in target_line:
+                            add_value(drives, pot, target_line, driveIndex)
                             pattern = r'\d+'
                             match = re.findall(pattern, target_line)
-                            if pod not in drives.columns:
-                                drives = add_pod_column(drives)
+                            if poh not in drives.columns:
+                                drives = add_poh_column(drives)
                             if match:
                                 hours = int(match[0]) * 24 + int(match[1])
                                 h = f"    Power On Hours . . . . . . . . . . . . . . . . . : {hours} hours\n"
-                                add_value(drives, pod, h, driveIndex)
+                                add_value(drives, poh, h, driveIndex)
                             break
                         else:
                             add_value(drives, word, target_line, driveIndex)
@@ -297,7 +297,7 @@ def refactor(option):
             driveIndex += 1
     #End of loop that records all drive info
 
-
+    
     #Replace NaN values
     for column in drives.columns:
         drives[column] = drives[column].fillna(f"    {column}\n")
@@ -334,9 +334,10 @@ def refactor(option):
             npArray = dMatrix
 
 
-    #Remove the extra sectors & errors columns from report
+    #Remove the extra sectors, errors columns, and Power on Time from report
     npArray = np.delete(npArray, -2, axis=1)
     npArray = np.delete(npArray, -2, axis=1)
+    npArray = np.delete(npArray, 5, axis=1)
 
 
     #Cleanup sorted_df
@@ -346,6 +347,8 @@ def refactor(option):
         sorted_df = dataframeCleanup(sorted_df)
         sorted_df = sorted_df.drop('Newline', axis=1)
         sorted_df = sorted_df.drop('Disk #', axis=1)
+        sorted_df = sorted_df.drop(pot, axis=1)
+
 
 
     #Check if user entered an output file name
